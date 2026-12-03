@@ -1,0 +1,4 @@
+[out:json][timeout:300][maxsize:1073741824];
+area["ISO3166-1"="SG"]["admin_level"="2"]->.sg;
+way(area.sg)["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"];
+out tags geom;
