@@ -83,7 +83,7 @@ Settings worth knowing:
 | `SpeedGuard/Models/AppInfo.swift` | Version strings and the About-screen links (set before publishing) |
 | `Store/` | Privacy policy, App Store listing text and screenshots |
 | `Tools/archive_and_upload.sh` | Archives a release build and uploads it to App Store Connect |
-| `Tools/capture_screenshots.sh` | Takes the 6.9-inch App Store screenshots on a simulator |
+| `Tools/capture_screenshots.sh` | Takes the App Store screenshots (1206 × 2622) on a simulator |
 | `SpeedGuard/Views/` | SwiftUI screens |
 
 Minimum iOS 17. No third-party dependencies.

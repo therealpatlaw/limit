@@ -78,7 +78,7 @@ Contact: **TODO** phone number and email (required by Apple; not shown to users)
 
 ## Screenshots
 
-Required: 6.9-inch iPhone, 1320 × 2868 px portrait, between 3 and 10 images. `Store/screenshots/` holds raw captures from the iPhone 18 Pro Max simulator taken by `Tools/capture_screenshots.sh`:
+Required slot: "iPhone with Dynamic Island (medium display)", 1206 × 2622 px portrait, between 3 and 10 images. `Store/screenshots/` holds raw captures from the iPhone 18 Pro simulator taken by `Tools/capture_screenshots.sh`:
 
 1. `01-idle.png` – start screen with the 50 km/h sign
 2. `02-driving.png` – cruising under the limit on the ECP
@@ -86,7 +86,7 @@ Required: 6.9-inch iPhone, 1320 × 2868 px portrait, between 3 and 10 images. `S
 4. `04-over.png` – red alert state
 5. `05-settings.png` – settings and About
 
-Upload them as they are, or add captions in a design tool. The same images can be reused for the 6.5-inch slot if App Store Connect asks for it.
+Upload them as they are, or add captions in a design tool.
 
 ## Build settings to check before archiving
 

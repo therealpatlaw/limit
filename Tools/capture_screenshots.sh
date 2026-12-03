@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Capture App Store screenshots (6.9-inch, 1320 x 2868) from the iPhone 18 Pro Max simulator.
+# Capture App Store screenshots for the "iPhone with Dynamic Island (medium display)" slot (1206 x 2622) from the iPhone 18 Pro simulator.
 # Usage: Tools/capture_screenshots.sh   (builds for the simulator first)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DEVICE="iPhone 18 Pro Max"
+DEVICE="iPhone 18 Pro"
 UDID=$(xcrun simctl list devices available | grep "$DEVICE (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
 BUNDLE=com.patlaw.SpeedGuard
 OUT=Store/screenshots
