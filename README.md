@@ -134,3 +134,16 @@ The data is © OpenStreetMap contributors, licensed under the ODbL.
 - Singapore enforcement cameras measure instantaneous speed; set tolerance to 0 if
   you want the warning exactly at the limit.
 - This is an aid, not a guarantee against tickets.
+
+## Launch video
+
+`Marketing/launch-video` is a Remotion project that renders the 15-second
+vertical launch video (`Marketing/limit-launch-15s.mp4`, 1080×1920, with the
+app's own chime). To re-render after editing `src/LimitLaunch.tsx`:
+
+```bash
+cd Marketing/launch-video && npm i && npx remotion render LimitLaunch out/limit-launch.mp4
+```
+
+`npx remotion studio` opens a live preview. The config points Remotion at the
+installed Google Chrome because the downloaded headless shell hangs on this Mac.
