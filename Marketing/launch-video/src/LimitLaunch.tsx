@@ -12,89 +12,109 @@ import {
   Easing,
 } from "remotion";
 import { Speedo } from "./Speedo";
-import { font, palette, SAFE_X, FPS } from "./theme";
+import { DotField, dotWipe } from "./Dots";
+import { font, palette, SAFE_X, FPS, WIDTH, HEIGHT } from "./theme";
 
 export const DURATION = 15 * FPS; // 450 frames
 
-// Scene boundaries (frames)
-const S1 = 0; // the dial climbs, crosses 90, the screen turns red
-const S2 = 105; // "It chimes until you slow down."
-const S3 = 195; // three feature screens
-const S4 = 345; // icon + App Store close
+// Scene starts (frames). Every cut is a circle wipe from a dot.
+const S_DIAL = 0;    // one dot → the dial → red
+const S_CHIME = 78;  // the promise, the chime stops
+const S_F1 = 132;    // Singapore limits built in
+const S_F2 = 186;    // works offline
+const S_F3 = 240;    // set your own limit
+const S_OUT = 294;   // dive into the dots → icon → App Store
+const WIPE = 12;     // frames a circle wipe takes
 
 const H1: React.CSSProperties = {
   fontFamily: font.display,
   fontWeight: 700,
-  fontSize: 112,
-  lineHeight: 0.98,
-  letterSpacing: -4,
+  fontSize: 118,
+  lineHeight: 0.96,
+  letterSpacing: -5,
   color: palette.ink,
 };
 const LABEL: React.CSSProperties = {
   fontFamily: font.display,
   fontWeight: 600,
-  fontSize: 40,
+  fontSize: 38,
   letterSpacing: 6,
   textTransform: "uppercase",
   color: palette.ink,
 };
 
-export const LimitLaunch: React.FC = () => {
-  return (
-    <AbsoluteFill style={{ background: palette.cream }}>
-      <Sequence from={S1} durationInFrames={S2 - S1 + 12} name="Dial">
-        <DialScene />
-      </Sequence>
-      <Sequence from={S2} durationInFrames={S3 - S2} name="Chime">
-        <ChimeScene />
-      </Sequence>
-      <Sequence from={S3} durationInFrames={S4 - S3} name="Features">
-        <FeatureScene />
-      </Sequence>
-      <Sequence from={S4} durationInFrames={DURATION - S4} name="Close">
-        <CloseScene />
-      </Sequence>
+const snap = { damping: 18, stiffness: 220 }; // quick, no wobble
+const pop = { damping: 11, stiffness: 180 };  // one overshoot
 
-      {/* The app's own chime: three strikes a second apart, starting when the dial crosses 90. */}
-      <Sequence from={64}>
-        <Audio src={staticFile("chime.wav")} volume={0.7} />
-      </Sequence>
-      {[S2, S3, S3 + 50, S3 + 100, S4].map((f) => (
-        <Sequence key={f} from={f} durationInFrames={10}>
-          <Audio src={staticFile("tick.wav")} volume={0.35} />
-        </Sequence>
-      ))}
-    </AbsoluteFill>
-  );
-};
+export const LimitLaunch: React.FC = () => (
+  <AbsoluteFill style={{ background: palette.cream }}>
+    <Sequence from={S_DIAL} durationInFrames={S_CHIME - S_DIAL + WIPE} name="Dial">
+      <DialScene />
+    </Sequence>
+    <Sequence from={S_CHIME} durationInFrames={S_F1 - S_CHIME + WIPE} name="Chime">
+      <ChimeScene />
+    </Sequence>
+    <Sequence from={S_F1} durationInFrames={S_F2 - S_F1 + WIPE} name="Feature 1">
+      <Feature bg={palette.ink} fg={palette.cream} accent={palette.red} title={["Singapore limits", "built in."]} shot="02-driving.png" wipeAt={[WIDTH * 0.5, HEIGHT * 0.56]} shape="circle" />
+    </Sequence>
+    <Sequence from={S_F2} durationInFrames={S_F3 - S_F2 + WIPE} name="Feature 2">
+      <Feature bg={palette.cream} fg={palette.ink} accent={palette.ink} title={["Works offline.", "Nothing leaves", "your phone."]} shot="05-settings.png" wipeAt={[WIDTH * 0.2, HEIGHT * 0.12]} shape="arc" />
+    </Sequence>
+    <Sequence from={S_F3} durationInFrames={S_OUT - S_F3 + WIPE} name="Feature 3">
+      <Feature bg={palette.yellow} fg={palette.ink} accent={palette.red} title={["Set your own", "limit anywhere."]} shot="01-idle.png" wipeAt={[WIDTH * 0.82, HEIGHT * 0.3]} shape="bar" />
+    </Sequence>
+    <Sequence from={S_OUT} durationInFrames={DURATION - S_OUT} name="Outro">
+      <Outro />
+    </Sequence>
 
-/* ---------- Scene 1: the dial climbs past the limit ---------- */
+    {/* The app's chime: three strikes a second apart from the moment the dial hits 90. */}
+    <Sequence from={44}>
+      <Audio src={staticFile("chime.wav")} volume={0.7} />
+    </Sequence>
+    {/* One strike when the outro's dot lands. */}
+    <Sequence from={S_OUT + 52}>
+      <Audio src={staticFile("chime1.wav")} volume={0.8} />
+    </Sequence>
+    {/* A soft click on every wipe. */}
+    {[S_CHIME, S_F1, S_F2, S_F3, S_OUT].map((f) => (
+      <Sequence key={f} from={f} durationInFrames={6}>
+        <Audio src={staticFile("click.wav")} volume={0.5} />
+      </Sequence>
+    ))}
+  </AbsoluteFill>
+);
+
+/* ---------- 1. One dot. Pull back: it is the dial. It climbs. Red. ---------- */
 const DialScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const speed = interpolate(frame, [0, 66, 100], [58, 90, 99], {
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.quad),
-  });
+  // Camera starts inside the top dot of the ring and pulls back fast.
+  const zoom = interpolate(frame, [0, 26], [9, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const speed = interpolate(frame, [8, 44, 70], [58, 90, 99], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.quad) });
   const over = Math.round(speed) >= 90;
-  const flash = over ? interpolate(frame, [64, 70], [0, 1], { extrapolateRight: "clamp" }) : 0;
-  const enter = spring({ frame, fps, config: { damping: 14, stiffness: 90 } });
-  const wordmark = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
-  const label = spring({ frame: frame - 64, fps, config: { damping: 12, stiffness: 160 } });
+  const label = spring({ frame: frame - 44, fps, config: pop });
+  const textIn = interpolate(frame, [22, 32], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const size = 900;
+  const dialTop = 520;
+  // the ring's top dot, in frame coordinates: zoom origin
+  const ox = WIDTH / 2;
+  const oy = dialTop + size * 0.06;
 
   return (
     <AbsoluteFill style={{ background: over ? palette.red : palette.cream }}>
       <div
         style={{
           position: "absolute",
-          left: SAFE_X,
-          top: 150,
-          ...H1,
-          fontSize: 96,
-          opacity: wordmark,
-          transform: `translateY(${(1 - wordmark) * 20}px)`,
+          inset: 0,
+          transform: `scale(${zoom})`,
+          transformOrigin: `${ox}px ${oy}px`,
         }}
       >
+        <div style={{ position: "absolute", left: (WIDTH - size) / 2, top: dialTop }}>
+          <Speedo speed={speed} limit={90} size={size} over={over} />
+        </div>
+      </div>
+      <div style={{ position: "absolute", left: SAFE_X, top: 150, ...H1, fontSize: 96, opacity: textIn }}>
         Limit
       </div>
       <div
@@ -103,26 +123,12 @@ const DialScene: React.FC = () => {
           left: SAFE_X,
           top: 270,
           ...LABEL,
-          opacity: over ? label : interpolate(frame, [10, 24], [0, 1], { extrapolateRight: "clamp" }),
-          transform: over ? `scale(${0.9 + label * 0.1})` : undefined,
+          opacity: over ? label : textIn,
+          transform: over ? `scale(${0.8 + label * 0.2})` : undefined,
           transformOrigin: "left center",
         }}
       >
         {over ? "Slow down" : "Within limit"}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: 520,
-          display: "flex",
-          justifyContent: "center",
-          transform: `scale(${0.85 + enter * 0.15}) ${over ? `scale(${1 + flash * 0.03})` : ""}`,
-          opacity: enter,
-        }}
-      >
-        <Speedo speed={speed} limit={90} size={900} over={over} />
       </div>
       <div
         style={{
@@ -136,19 +142,13 @@ const DialScene: React.FC = () => {
           justifyContent: "space-between",
           fontFamily: font.display,
           color: palette.ink,
-          opacity: interpolate(frame, [20, 36], [0, 1], { extrapolateRight: "clamp" }),
+          opacity: textIn,
         }}
       >
-        {[
-          ["Max", Math.round(speed)],
-          ["Over limit", over ? 1 : 0],
-          ["Alert at", 90],
-        ].map(([k, v]) => (
+        {[["Max", Math.round(speed)], ["Over limit", over ? 1 : 0], ["Alert at", 90]].map(([k, v]) => (
           <div key={String(k)} style={{ display: "flex", alignItems: "baseline", gap: 18 }}>
             <span style={{ fontSize: 30, fontWeight: 500, opacity: 0.55 }}>{k}</span>
-            <span style={{ fontSize: 58, fontWeight: 700, letterSpacing: -2, fontVariantNumeric: "tabular-nums" }}>
-              {v}
-            </span>
+            <span style={{ fontSize: 58, fontWeight: 700, letterSpacing: -2, fontVariantNumeric: "tabular-nums" }}>{v}</span>
           </div>
         ))}
       </div>
@@ -156,205 +156,178 @@ const DialScene: React.FC = () => {
   );
 };
 
-/* ---------- Scene 2: the promise ---------- */
+/* ---------- 2. The promise. The number falls, the red clears. ---------- */
 const ChimeScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  // The number falls back under 90 and the red clears: the chime stops.
-  const speed = interpolate(frame, [20, 70], [99, 84], { extrapolateRight: "clamp", extrapolateLeft: "clamp", easing: Easing.inOut(Easing.cubic) });
+  const wipe = interpolate(frame, [0, WIPE], [0, 1], { extrapolateRight: "clamp" });
+  const speed = interpolate(frame, [14, 40], [99, 84], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
   const over = speed >= 90;
-  const line1 = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
-  const line2 = spring({ frame: frame - 8, fps, config: { damping: 14, stiffness: 120 } });
-  const wipe = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" });
+  const lines = ["It chimes", "until you", "slow down."];
+  const tail = spring({ frame: frame - 40, fps, config: snap });
 
   return (
-    <AbsoluteFill style={{ background: over ? palette.red : palette.cream }}>
-      <div
-        style={{
-          position: "absolute",
-          left: SAFE_X,
-          right: SAFE_X,
-          top: 230,
-        }}
-      >
-        <div style={{ ...H1, opacity: line1, transform: `translateY(${(1 - line1) * 40}px)` }}>
-          It chimes
-        </div>
-        <div style={{ ...H1, opacity: line2, transform: `translateY(${(1 - line2) * 40}px)` }}>
-          until you
-        </div>
-        <div style={{ ...H1, opacity: line2, transform: `translateY(${(1 - line2) * 40}px)` }}>
-          slow down.
-        </div>
+    <AbsoluteFill style={{ background: over ? palette.red : palette.cream, ...dotWipe(wipe, WIDTH * 0.5, HEIGHT * 0.42) }}>
+      <div style={{ position: "absolute", left: SAFE_X, right: SAFE_X, top: 210 }}>
+        {lines.map((line, i) => {
+          const s = spring({ frame: frame - 4 - i * 3, fps, config: snap });
+          return (
+            <div key={line} style={{ ...H1, opacity: s, transform: `translateY(${(1 - s) * 50}px)` }}>
+              {line}
+            </div>
+          );
+        })}
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: 760,
-          display: "flex",
-          justifyContent: "center",
-          opacity: wipe,
-        }}
-      >
+      <div style={{ position: "absolute", left: (WIDTH - 760) / 2, top: 740 }}>
         <Speedo speed={speed} limit={90} size={760} over={over} />
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: SAFE_X,
-          bottom: 190,
-          ...LABEL,
-          opacity: interpolate(frame, [64, 76], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        }}
-      >
+      <div style={{ position: "absolute", left: SAFE_X, bottom: 190, ...LABEL, opacity: tail, transform: `translateX(${(1 - tail) * -30}px)` }}>
         Chime stops. Drive on.
       </div>
     </AbsoluteFill>
   );
 };
 
-/* ---------- Scene 3: three screens ---------- */
-const features: { title: string[]; shot: string }[] = [
-  { title: ["Singapore limits", "built in."], shot: "02-driving.png" },
-  { title: ["Works offline.", "Nothing leaves", "your phone."], shot: "05-settings.png" },
-  { title: ["Set your own limit", "anywhere else."], shot: "01-idle.png" },
-];
-
-const FeatureScene: React.FC = () => {
+/* ---------- 3. Features: a wipe from a dot, a shape, a phone. ---------- */
+const Feature: React.FC<{
+  bg: string;
+  fg: string;
+  accent: string;
+  title: string[];
+  shot: string;
+  wipeAt: [number, number];
+  shape: "circle" | "arc" | "bar";
+}> = ({ bg, fg, accent, title, shot, wipeAt, shape }) => {
   const frame = useCurrentFrame();
-  const per = 50;
-  const index = Math.min(features.length - 1, Math.floor(frame / per));
-  const local = frame - index * per;
-  return (
-    <AbsoluteFill style={{ background: palette.cream }}>
-      <Feature key={index} {...features[index]} local={local} n={index + 1} />
-    </AbsoluteFill>
-  );
-};
-
-const Feature: React.FC<{ title: string[]; shot: string; local: number; n: number }> = ({ title, shot, local, n }) => {
   const { fps } = useVideoConfig();
-  const t = spring({ frame: local, fps, config: { damping: 16, stiffness: 110 } });
-  const phoneW = 640;
+  const wipe = interpolate(frame, [0, WIPE], [0, 1], { extrapolateRight: "clamp" });
+  const phone = spring({ frame: frame - 6, fps, config: snap });
+  const shapeIn = spring({ frame: frame - 2, fps, config: pop });
+  const drift = interpolate(frame, [0, 66], [1, 1.06]); // slow push-in on the dots
+  const phoneW = 620;
   const phoneH = phoneW * (2622 / 1206);
+  const phoneLeft = (WIDTH - phoneW) / 2;
+  const phoneTop = 700;
+
   return (
-    <>
-      <div style={{ position: "absolute", left: SAFE_X, top: 150, ...LABEL, opacity: t }}>
-        {`0${n}`}
+    <AbsoluteFill style={{ background: bg, ...dotWipe(wipe, wipeAt[0], wipeAt[1]) }}>
+      <DotField color={fg} opacity={0.14} zoom={drift} origin={[0.5, 0.6]} width={WIDTH} height={HEIGHT} />
+
+      {shape === "circle" && (
+        <div style={{ position: "absolute", left: phoneLeft - 320, top: phoneTop - 60, width: 680, height: 680, borderRadius: "50%", background: accent, transform: `scale(${shapeIn})` }} />
+      )}
+      {shape === "arc" && (
+        <div style={{ position: "absolute", left: phoneLeft + phoneW - 330, top: phoneTop - 140, width: 720, height: 720, borderRadius: "50%", border: `80px solid ${accent}`, borderLeftColor: "transparent", borderBottomColor: "transparent", transform: `rotate(${-45 + (1 - shapeIn) * 90}deg)`, opacity: shapeIn }} />
+      )}
+      {shape === "bar" && (
+        <div style={{ position: "absolute", left: 0, top: phoneTop + 300, width: WIDTH * shapeIn, height: 150, background: accent }} />
+      )}
+
+      <div style={{ position: "absolute", left: SAFE_X, right: SAFE_X, top: 170 }}>
+        {title.map((line, i) => {
+          const s = spring({ frame: frame - 3 - i * 3, fps, config: snap });
+          return (
+            <div key={line} style={{ ...H1, fontSize: 104, color: fg, opacity: s, transform: `translateY(${(1 - s) * 50}px)` }}>
+              {line}
+            </div>
+          );
+        })}
       </div>
-      <div style={{ position: "absolute", left: SAFE_X, right: SAFE_X, top: 230 }}>
-        {title.map((line, i) => (
-          <div
-            key={line}
-            style={{
-              ...H1,
-              fontSize: 100,
-              opacity: spring({ frame: local - i * 4, fps, config: { damping: 14, stiffness: 120 } }),
-              transform: `translateY(${(1 - spring({ frame: local - i * 4, fps, config: { damping: 14, stiffness: 120 } })) * 40}px)`,
-            }}
-          >
-            {line}
-          </div>
-        ))}
-      </div>
+
       <div
         style={{
           position: "absolute",
-          left: (1080 - phoneW) / 2,
-          top: 680 + (1 - t) * 260,
+          left: phoneLeft,
+          top: phoneTop + (1 - phone) * 420,
           width: phoneW,
           height: phoneH,
-          borderRadius: 88,
+          borderRadius: 86,
           overflow: "hidden",
           background: palette.ink,
-          boxShadow: `0 0 0 14px ${palette.ink}`,
-          opacity: t,
+          boxShadow: `0 0 0 14px ${palette.ink}, 0 40px 90px rgba(0,0,0,0.35)`,
         }}
       >
         <Img src={staticFile(shot)} style={{ width: "100%", height: "100%", display: "block" }} />
       </div>
-    </>
+    </AbsoluteFill>
   );
 };
 
-/* ---------- Scene 4: close ---------- */
-const CloseScene: React.FC = () => {
+/* ---------- 4. Outro: dive into the dots, one turns red, it becomes the icon. ---------- */
+const Outro: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const icon = spring({ frame, fps, config: { damping: 12, stiffness: 110 } });
-  const text = spring({ frame: frame - 10, fps, config: { damping: 14, stiffness: 120 } });
-  const pill = spring({ frame: frame - 20, fps, config: { damping: 14, stiffness: 120 } });
+  const wipe = interpolate(frame, [0, WIPE], [0, 1], { extrapolateRight: "clamp" });
+  const cx = WIDTH / 2;
+  const cy = HEIGHT * 0.42;
+
+  // 0–52: the camera dives into the centre dot of the field.
+  const dive = interpolate(frame, [8, 52], [1, 14], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) });
+  const fieldFade = interpolate(frame, [40, 52], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  // 52: the dot lands, red, and pulses once with the chime.
+  const land = spring({ frame: frame - 52, fps, config: { damping: 9, stiffness: 200 } });
+  const pulse = interpolate(frame, [52, 58, 70], [1, 1.25, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  // 74: the dot squares off into the app icon.
+  const morph = spring({ frame: frame - 74, fps, config: { damping: 14, stiffness: 150 } });
+  const dotSize = 180 * land * pulse;
+  const iconSize = interpolate(morph, [0, 1], [dotSize, 380]);
+  const radius = interpolate(morph, [0, 1], [50, 22]); // percent
+
+  // 90+: the wordmark slams in, then the line, then the button.
+  const word = spring({ frame: frame - 90, fps, config: { damping: 13, stiffness: 240 } });
+  const line = spring({ frame: frame - 104, fps, config: snap });
+  const pill = spring({ frame: frame - 116, fps, config: pop });
+  const iconY = interpolate(morph, [0, 1], [cy, 470]);
+
   return (
-    <AbsoluteFill style={{ background: palette.ink, alignItems: "center" }}>
+    <AbsoluteFill style={{ background: palette.ink, ...dotWipe(wipe, cx, cy) }}>
+      <DotField color={palette.cream} opacity={0.5 * fieldFade} zoom={dive} origin={[0.5, 0.5]} rows={19} gap={120} dot={18} width={WIDTH} height={cy * 2} />
+
+      {/* the one dot we dived into */}
       <div
         style={{
           position: "absolute",
-          top: 420,
-          width: 360,
-          height: 360,
-          borderRadius: 84,
+          left: cx - iconSize / 2,
+          top: iconY - iconSize / 2,
+          width: iconSize,
+          height: iconSize,
+          borderRadius: `${radius}%`,
+          background: palette.red,
           overflow: "hidden",
-          transform: `scale(${icon})`,
-          boxShadow: "0 30px 80px rgba(0,0,0,0.5)",
+          boxShadow: morph > 0.5 ? "0 40px 120px rgba(227,38,43,0.35)" : undefined,
         }}
       >
-        <Img src={staticFile("icon.png")} style={{ width: "100%", height: "100%" }} />
+        <Img src={staticFile("icon.png")} style={{ width: "100%", height: "100%", display: "block", opacity: morph }} />
       </div>
+
       <div
         style={{
           position: "absolute",
-          top: 860,
+          left: 0,
+          right: 0,
+          top: 740,
+          textAlign: "center",
           ...H1,
-          fontSize: 150,
-          letterSpacing: -6,
+          fontSize: 240,
+          letterSpacing: -12,
           color: palette.cream,
-          opacity: text,
-          transform: `translateY(${(1 - text) * 30}px)`,
+          opacity: word,
+          transform: `scale(${1.6 - word * 0.6})`,
         }}
       >
         Limit
       </div>
-      <div
-        style={{
-          position: "absolute",
-          top: 1040,
-          ...LABEL,
-          color: "rgba(231,227,216,0.6)",
-          opacity: text,
-        }}
-      >
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1040, textAlign: "center", ...LABEL, color: "rgba(231,227,216,0.6)", opacity: line, transform: `translateY(${(1 - line) * 20}px)` }}>
         Speed limit alerts for Singapore
       </div>
-      <div
-        style={{
-          position: "absolute",
-          top: 1230,
-          padding: "34px 64px",
-          borderRadius: 999,
-          background: palette.cream,
-          color: palette.ink,
-          fontFamily: font.display,
-          fontWeight: 700,
-          fontSize: 46,
-          letterSpacing: -1,
-          opacity: pill,
-          transform: `scale(${0.9 + pill * 0.1})`,
-        }}
-      >
-        Free on the App Store
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1200, display: "flex", justifyContent: "center", opacity: pill, transform: `scale(${0.8 + pill * 0.2})` }}>
+        <div style={{ padding: "34px 64px", borderRadius: 999, background: palette.cream, color: palette.ink, fontFamily: font.display, fontWeight: 700, fontSize: 46, letterSpacing: -1 }}>
+          Free on the App Store
+        </div>
       </div>
-      <div
-        style={{
-          position: "absolute",
-          bottom: 150,
-          fontFamily: font.display,
-          fontSize: 32,
-          color: "rgba(231,227,216,0.45)",
-          opacity: pill,
-        }}
-      >
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 150, textAlign: "center", fontFamily: font.display, fontSize: 30, color: "rgba(231,227,216,0.4)", opacity: pill }}>
         Requires iOS 17 or later
       </div>
     </AbsoluteFill>
