@@ -15,15 +15,16 @@ import { Speedo } from "./Speedo";
 import { DotField, DotTunnel, dotWipe } from "./Dots";
 import { font, palette, SAFE_X, FPS, WIDTH, HEIGHT } from "./theme";
 
-export const DURATION = 15 * FPS; // 450 frames
+export const DURATION = 18 * FPS; // 540 frames
 
 // Scene starts (frames). Every cut is a circle wipe from a dot.
 const S_DIAL = 0;    // one dot → the dial → red
-const S_CHIME = 78;  // the promise, the chime stops
-const S_F1 = 150;    // Singapore limits built in
-const S_F2 = 204;    // works offline
-const S_F3 = 258;    // set your own limit
-const S_OUT = 312;   // dive into the dots → icon → App Store
+const S_CHIME = 90;  // the promise, the chime stops
+const S_F1 = 174;    // Singapore limits built in
+const S_F2 = 240;    // works offline
+const S_F3 = 306;    // set your own limit
+const S_OUT = 372;   // dive into the dots → icon → App Store
+const HIT = 52;      // frame the dial reaches 90
 const WIPE = 12;     // frames a circle wipe takes
 const CHIME_WIPE = 42; // the first wipe is slow: a second longer than the rest
 
@@ -47,10 +48,10 @@ const LABEL: React.CSSProperties = {
 const musicVolume = (f: number) => {
   const duck = (from: number, to: number) =>
     interpolate(f, [from - 6, from, to, to + 14], [1, 0.3, 0.3, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const chime1 = duck(44, 140);
+  const chime1 = duck(HIT, HIT + 96);
   const chime2 = duck(S_OUT + 52, S_OUT + 76);
   const fade = interpolate(f, [0, 10, DURATION - 30, DURATION], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  return 0.32 * Math.min(chime1, chime2) * fade;
+  return 0.38 * Math.min(chime1, chime2) * fade;
 };
 
 const snap = { damping: 18, stiffness: 220 }; // quick, no wobble
@@ -71,16 +72,16 @@ export const LimitLaunch: React.FC = () => (
       <Feature bg={palette.cream} fg={palette.ink} accent={palette.ink} title={["Works offline.", "Nothing leaves", "your phone."]} shot="05-settings.png" wipeAt={[WIDTH * 0.2, HEIGHT * 0.12]} shape="ring" />
     </Sequence>
     <Sequence from={S_F3} durationInFrames={S_OUT - S_F3 + WIPE} name="Feature 3">
-      <Feature bg={palette.yellow} fg={palette.ink} accent={palette.red} title={["Set your own", "limit anywhere."]} shot="01-idle.png" wipeAt={[WIDTH * 0.82, HEIGHT * 0.3]} shape="bar" zoomChips />
+      <Feature bg={palette.yellow} fg={palette.ink} accent={palette.red} title={["Set your own", "limit anywhere."]} shot="01-idle.png" wipeAt={[WIDTH * 0.82, HEIGHT * 0.3]} shape="track" zoomChips />
     </Sequence>
     <Sequence from={S_OUT} durationInFrames={DURATION - S_OUT} name="Outro">
       <Outro />
     </Sequence>
 
     {/* Music bed, ducked under the chime, out over the last second. */}
-    <Audio src={staticFile("music.mp3")} volume={musicVolume} />
+    <Audio src={staticFile("music.mp3")} startFrom={27} volume={musicVolume} />
     {/* The app's chime: three strikes a second apart from the moment the dial hits 90. */}
-    <Sequence from={44}>
+    <Sequence from={HIT}>
       <Audio src={staticFile("chime.wav")} volume={0.7} />
     </Sequence>
     {/* One strike when the outro's dot lands. */}
@@ -102,9 +103,9 @@ const DialScene: React.FC = () => {
   const { fps } = useVideoConfig();
   // Camera starts inside the top dot of the ring and pulls back fast.
   const zoom = interpolate(frame, [0, 26], [9, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
-  const speed = interpolate(frame, [8, 44, 70], [58, 90, 99], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.quad) });
+  const speed = interpolate(frame, [8, HIT, 80], [58, 90, 99], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.quad) });
   const over = Math.round(speed) >= 90;
-  const label = spring({ frame: frame - 44, fps, config: pop });
+  const label = spring({ frame: frame - HIT, fps, config: pop });
   const textIn = interpolate(frame, [22, 32], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const size = 900;
   const dialTop = 520;
@@ -232,7 +233,7 @@ const Feature: React.FC<{
   title: string[];
   shot: string;
   wipeAt: [number, number];
-  shape: "circle" | "ring" | "bar";
+  shape: "circle" | "ring" | "track";
   backdrop?: "grid" | "tunnel";
   zoomChips?: boolean;
 }> = ({ bg, fg, accent, title, shot, wipeAt, shape, backdrop = "grid", zoomChips = false }) => {
@@ -247,7 +248,7 @@ const Feature: React.FC<{
   const push = zoomChips ? spring({ frame: frame - 18, fps, config: { damping: 18, stiffness: 90 } }) : 0;
   const zoom = 1 + push * 0.88;
   const lift = push * -620;
-  const selected = zoomChips ? Math.min(4, 1 + Math.max(0, Math.floor((frame - 28) / 7))) : 1;
+  const selected = zoomChips ? Math.min(4, 1 + Math.max(0, Math.floor((frame - 30) / 9))) : 1;
 
   return (
     <AbsoluteFill style={{ background: bg, ...dotWipe(wipe, wipeAt[0], wipeAt[1]) }}>
@@ -263,9 +264,7 @@ const Feature: React.FC<{
       {shape === "ring" && (
         <div style={{ position: "absolute", left: PHONE_LEFT + PHONE_W - 330, top: PHONE_TOP - 140, width: 720, height: 720, borderRadius: "50%", border: `80px solid ${accent}`, transform: `scale(${shapeIn})`, opacity: shapeIn }} />
       )}
-      {shape === "bar" && (
-        <div style={{ position: "absolute", left: 0, top: PHONE_TOP + 300, width: WIDTH * shapeIn, height: 150, background: accent, opacity: 1 - push }} />
-      )}
+      {shape === "track" && <RaceTrack frame={frame} drawn={shapeIn} color={accent} opacity={1 - push * 0.6} />}
 
       <div style={{ position: "absolute", left: SAFE_X, right: SAFE_X, top: 170, opacity: 1 - push * 0.9 }}>
         {title.map((line, i) => {
@@ -302,7 +301,7 @@ const Feature: React.FC<{
         {zoomChips &&
           CHIP_VALUES.map((v, i) => {
             const on = i === selected;
-            const tap = on ? spring({ frame: frame - 28 - (selected - 1) * 7, fps, config: { damping: 10, stiffness: 300 } }) : 1;
+            const tap = on ? spring({ frame: frame - 30 - (selected - 1) * 9, fps, config: { damping: 10, stiffness: 300 } }) : 1;
             return (
               <div
                 key={v}
@@ -334,6 +333,16 @@ const Feature: React.FC<{
     </AbsoluteFill>
   );
 };
+
+/** An S-bend of race track from bottom-left to top-right. It draws itself in,
+ *  then its centre line keeps streaming towards the top right. */
+const TRACK = "M -140 2000 C 980 1660, -260 960, 1220 -80";
+const RaceTrack: React.FC<{ frame: number; drawn: number; color: string; opacity: number }> = ({ frame, drawn, color, opacity }) => (
+  <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{ position: "absolute", inset: 0, overflow: "visible", opacity }}>
+    <path d={TRACK} fill="none" stroke={color} strokeWidth={170} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - drawn} />
+    <path d={TRACK} fill="none" stroke={palette.cream} strokeWidth={12} pathLength={48} strokeDasharray="1 1" strokeDashoffset={-frame * 0.11} style={{ opacity: Math.max(0, drawn - 0.6) * 2.5 }} />
+  </svg>
+);
 
 /* ---------- 4. Outro: dive into the dots, one turns red, it becomes the icon. ---------- */
 const Outro: React.FC = () => {

@@ -137,8 +137,8 @@ The data is © OpenStreetMap contributors, licensed under the ODbL.
 
 ## Launch video
 
-`Marketing/launch-video` is a Remotion project that renders the 15-second
-vertical launch video (`Marketing/limit-launch-15s.mp4`, 1080×1920, with the
+`Marketing/launch-video` is a Remotion project that renders the 18-second
+vertical launch video (`Marketing/limit-launch-18s.mp4`, 1080×1920, with the
 app's own chime). To re-render after editing `src/LimitLaunch.tsx`:
 
 ```bash
