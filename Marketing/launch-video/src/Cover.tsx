@@ -28,7 +28,7 @@ export const Cover: React.FC<{ variant?: "red" | "cream" }> = ({ variant = "red"
         <div style={{ width: 92, height: 92, borderRadius: 22, overflow: "hidden" }}>
           <Img src={staticFile("icon.png")} style={{ width: "100%", height: "100%" }} />
         </div>
-        <div style={{ padding: "26px 50px", borderRadius: 999, background: palette.ink, color: palette.cream, fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>
+        <div style={{ color: palette.ink, fontSize: 44, fontWeight: 700, letterSpacing: -1 }}>
           Free on the App Store
         </div>
       </div>
