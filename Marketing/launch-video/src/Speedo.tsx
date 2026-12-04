@@ -69,9 +69,9 @@ export const Speedo: React.FC<{
       >
         <div
           style={{
-            fontSize: disc * 0.5,
+            fontSize: disc * 0.46,
             fontWeight: 700,
-            letterSpacing: -disc * 0.03,
+            letterSpacing: -disc * 0.004,
             lineHeight: 1,
             fontVariantNumeric: "tabular-nums",
           }}

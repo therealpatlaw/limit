@@ -20,11 +20,12 @@ export const DURATION = 15 * FPS; // 450 frames
 // Scene starts (frames). Every cut is a circle wipe from a dot.
 const S_DIAL = 0;    // one dot → the dial → red
 const S_CHIME = 78;  // the promise, the chime stops
-const S_F1 = 132;    // Singapore limits built in
-const S_F2 = 186;    // works offline
-const S_F3 = 240;    // set your own limit
-const S_OUT = 294;   // dive into the dots → icon → App Store
+const S_F1 = 150;    // Singapore limits built in
+const S_F2 = 204;    // works offline
+const S_F3 = 258;    // set your own limit
+const S_OUT = 312;   // dive into the dots → icon → App Store
 const WIPE = 12;     // frames a circle wipe takes
+const CHIME_WIPE = 42; // the first wipe is slow: a second longer than the rest
 
 const H1: React.CSSProperties = {
   fontFamily: font.display,
@@ -43,12 +44,21 @@ const LABEL: React.CSSProperties = {
   color: palette.ink,
 };
 
+const musicVolume = (f: number) => {
+  const duck = (from: number, to: number) =>
+    interpolate(f, [from - 6, from, to, to + 14], [1, 0.3, 0.3, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const chime1 = duck(44, 140);
+  const chime2 = duck(S_OUT + 52, S_OUT + 76);
+  const fade = interpolate(f, [0, 10, DURATION - 30, DURATION], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return 0.32 * Math.min(chime1, chime2) * fade;
+};
+
 const snap = { damping: 18, stiffness: 220 }; // quick, no wobble
 const pop = { damping: 11, stiffness: 180 };  // one overshoot
 
 export const LimitLaunch: React.FC = () => (
   <AbsoluteFill style={{ background: palette.cream }}>
-    <Sequence from={S_DIAL} durationInFrames={S_CHIME - S_DIAL + WIPE} name="Dial">
+    <Sequence from={S_DIAL} durationInFrames={S_CHIME - S_DIAL + CHIME_WIPE} name="Dial">
       <DialScene />
     </Sequence>
     <Sequence from={S_CHIME} durationInFrames={S_F1 - S_CHIME + WIPE} name="Chime">
@@ -67,6 +77,8 @@ export const LimitLaunch: React.FC = () => (
       <Outro />
     </Sequence>
 
+    {/* Music bed, ducked under the chime, out over the last second. */}
+    <Audio src={staticFile("music.mp3")} volume={musicVolume} />
     {/* The app's chime: three strikes a second apart from the moment the dial hits 90. */}
     <Sequence from={44}>
       <Audio src={staticFile("chime.wav")} volume={0.7} />
@@ -76,7 +88,7 @@ export const LimitLaunch: React.FC = () => (
       <Audio src={staticFile("chime1.wav")} volume={0.8} />
     </Sequence>
     {/* A soft click on every wipe. */}
-    {[S_CHIME, S_F1, S_F2, S_F3, S_OUT].map((f) => (
+    {[S_CHIME, S_OUT].map((f) => (
       <Sequence key={f} from={f} durationInFrames={6}>
         <Audio src={staticFile("click.wav")} volume={0.5} />
       </Sequence>
@@ -133,22 +145,31 @@ const DialScene: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          left: SAFE_X,
-          right: SAFE_X,
+          left: 0,
+          right: 0,
           bottom: 190,
           borderTop: `2px solid ${palette.hairline}`,
-          paddingTop: 34,
+          borderBottom: `2px solid ${palette.hairline}`,
           display: "flex",
-          justifyContent: "space-between",
           fontFamily: font.display,
           color: palette.ink,
           opacity: textIn,
         }}
       >
-        {[["Max", Math.round(speed)], ["Over limit", over ? 1 : 0], ["Alert at", 90]].map(([k, v]) => (
-          <div key={String(k)} style={{ display: "flex", alignItems: "baseline", gap: 18 }}>
+        {[["Max", Math.round(speed)], ["Over limit", over ? 1 : 0], ["Alert at", 90]].map(([k, v], i) => (
+          <div
+            key={String(k)}
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              padding: "44px 40px",
+              borderLeft: i === 0 ? undefined : `2px solid ${palette.hairline}`,
+            }}
+          >
             <span style={{ fontSize: 30, fontWeight: 500, opacity: 0.55 }}>{k}</span>
-            <span style={{ fontSize: 58, fontWeight: 700, letterSpacing: -2, fontVariantNumeric: "tabular-nums" }}>{v}</span>
+            <span style={{ fontSize: 62, fontWeight: 700, letterSpacing: -1, fontVariantNumeric: "tabular-nums" }}>{v}</span>
           </div>
         ))}
       </div>
@@ -160,17 +181,22 @@ const DialScene: React.FC = () => {
 const ChimeScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const wipe = interpolate(frame, [0, WIPE], [0, 1], { extrapolateRight: "clamp" });
-  const speed = interpolate(frame, [14, 40], [99, 84], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
+  const wipe = interpolate(frame, [0, CHIME_WIPE], [0, 1], { extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
+  const speed = interpolate(frame, [36, 64], [99, 84], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
   const over = speed >= 90;
-  const lines = ["It chimes", "until you", "slow down."];
-  const tail = spring({ frame: frame - 40, fps, config: snap });
+  const lines = ["Irritating,", "isn't it? 😉"];
+  const tail = spring({ frame: frame - 62, fps, config: snap });
+  // The dial starts exactly where the last scene left it, so the slow wipe is
+  // seamless; once the wipe is done it settles lower to make room for the line.
+  const settle = spring({ frame: frame - 28, fps, config: { damping: 16, stiffness: 100 } });
+  const dialSize = interpolate(settle, [0, 1], [900, 760]);
+  const dialTop = interpolate(settle, [0, 1], [520, 740]);
 
   return (
     <AbsoluteFill style={{ background: over ? palette.red : palette.cream, ...dotWipe(wipe, WIDTH * 0.5, HEIGHT * 0.42) }}>
       <div style={{ position: "absolute", left: SAFE_X, right: SAFE_X, top: 210 }}>
         {lines.map((line, i) => {
-          const s = spring({ frame: frame - 4 - i * 3, fps, config: snap });
+          const s = spring({ frame: frame - 30 - i * 3, fps, config: snap });
           return (
             <div key={line} style={{ ...H1, opacity: s, transform: `translateY(${(1 - s) * 50}px)` }}>
               {line}
@@ -178,11 +204,11 @@ const ChimeScene: React.FC = () => {
           );
         })}
       </div>
-      <div style={{ position: "absolute", left: (WIDTH - 760) / 2, top: 740 }}>
-        <Speedo speed={speed} limit={90} size={760} over={over} />
+      <div style={{ position: "absolute", left: (WIDTH - dialSize) / 2, top: dialTop }}>
+        <Speedo speed={speed} limit={90} size={dialSize} over={over} />
       </div>
-      <div style={{ position: "absolute", left: SAFE_X, bottom: 190, ...H1, fontSize: 64, letterSpacing: -2, opacity: tail, transform: `translateX(${(1 - tail) * -30}px)` }}>
-        Irritating, isn't it? 😉
+      <div style={{ position: "absolute", left: SAFE_X, bottom: 190, ...LABEL, opacity: tail, transform: `translateX(${(1 - tail) * -30}px)` }}>
+        Chimes until you slow down.
       </div>
     </AbsoluteFill>
   );
@@ -219,7 +245,7 @@ const Feature: React.FC<{
 
   // Feature 3: push into the chip row, then step the selection 50 → 60 → 70 → 80.
   const push = zoomChips ? spring({ frame: frame - 18, fps, config: { damping: 18, stiffness: 90 } }) : 0;
-  const zoom = 1 + push * 0.72;
+  const zoom = 1 + push * 0.88;
   const lift = push * -620;
   const selected = zoomChips ? Math.min(4, 1 + Math.max(0, Math.floor((frame - 28) / 7))) : 1;
 
@@ -264,7 +290,7 @@ const Feature: React.FC<{
           background: palette.ink,
           boxShadow: `0 0 0 14px ${palette.ink}, 0 40px 90px rgba(0,0,0,0.35)`,
           transform: `scale(${zoom})`,
-          transformOrigin: `${PHONE_W / 2}px ${CHIP_Y}px`,
+          transformOrigin: `313px ${CHIP_Y}px`,
         }}
       >
         <Img src={staticFile(shot)} style={{ width: "100%", height: "100%", display: "block" }} />
