@@ -14,7 +14,8 @@ export const RemotionRoot: React.FC = () => {
       width={WIDTH}
       height={HEIGHT}
     />
-    <Composition id="LimitCover" component={Cover} durationInFrames={1} fps={FPS} width={WIDTH} height={HEIGHT} />
+    <Composition id="LimitCover" component={Cover} durationInFrames={1} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{ variant: "red" }} />
+    <Composition id="LimitCoverCream" component={Cover} durationInFrames={1} fps={FPS} width={WIDTH} height={HEIGHT} defaultProps={{ variant: "cream" }} />
   </>
   );
 };

@@ -5,18 +5,19 @@ import { font, palette, WIDTH } from "./theme";
 
 /** Reel cover. Instagram shows the middle 4:5 (y 285–1635) in the grid, so
  *  the dial, the wordmark and the line all sit inside that band. */
-export const Cover: React.FC = () => {
+export const Cover: React.FC<{ variant?: "red" | "cream" }> = ({ variant = "red" }) => {
   const dial = 820;
+  const over = variant === "red";
   return (
-    <AbsoluteFill style={{ background: palette.red, fontFamily: font.display, color: palette.ink }}>
+    <AbsoluteFill style={{ background: over ? palette.red : palette.cream, fontFamily: font.display, color: palette.ink }}>
       <div style={{ position: "absolute", top: 330, left: 0, right: 0, textAlign: "center", fontSize: 128, fontWeight: 700, letterSpacing: -6, lineHeight: 1 }}>
         Limit
       </div>
       <div style={{ position: "absolute", top: 478, left: 0, right: 0, textAlign: "center", fontSize: 38, fontWeight: 600, letterSpacing: 7, textTransform: "uppercase" }}>
-        Slow down
+        {over ? "Slow down" : "Within limit"}
       </div>
       <div style={{ position: "absolute", left: (WIDTH - dial) / 2, top: 560 }}>
-        <Speedo speed={99} limit={90} size={dial} over />
+        <Speedo speed={over ? 99 : 84} limit={90} size={dial} over={over} />
       </div>
       <div style={{ position: "absolute", top: 1370, left: 60, right: 60, textAlign: "center", fontSize: 92, fontWeight: 700, letterSpacing: -4, lineHeight: 0.98 }}>
         Designed to irritate
