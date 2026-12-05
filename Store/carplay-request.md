@@ -1,8 +1,24 @@
 # CarPlay entitlement request — Limit
 
 Form: https://developer.apple.com/contact/request/carplay/ (sign in as the
-account holder). Name, email and organisation are prefilled from the
-developer account. Everything below is paste-ready.
+account holder). Name, email and organisation are prefilled.
+
+**What the form actually asks for a Driving Task request** (checked against
+the form's own script, carplay.js, on 2026-12-05): only the App Type and
+acceptance of the CarPlay Entitlement Addendum. The description, features,
+App Store URL and screenshot fields exist on the page but are hidden for
+every category except Public Safety, Automaker and Navigation. So:
+
+1. App Type → **Driving Task**
+2. Tick "By checking this box and clicking Agree, I agree to the Terms and Conditions."
+3. Click **Agree**.
+
+Apple replies by email. Driving Task entitlements are granted per app
+after Apple reviews the account; if they ask what the app does or what
+CarPlay features are planned, the answers below are ready to send. Keep
+the screenshots in `Store/carplay/` for the same reason.
+
+---
 
 ## App Type
 
@@ -41,8 +57,9 @@ https://apps.apple.com/sg/app/limit/id6842275366
 - `Store/carplay/02-over-limit.jpg` — 99 under a 90 limit, red "Slow down" state
 - `Store/carplay/03-carplay-mock.jpg` — mock-up of the proposed CPInformationTemplate screen
 
-## Then
+## After approval
 
-Tick the Terms and Conditions box, click **Agree**. Apple replies by email,
-usually in two to six weeks. If approved, the entitlement appears under
-Certificates, IDs & Profiles as a new provisioning profile capability.
+The entitlement shows up under Certificates, IDs & Profiles as a CarPlay
+capability for the app's provisioning profile. Then: add the CarPlay
+framework scene delegate, the CPInformationTemplate root, the manual-limit
+list, bump the build, and have Pat run `Tools/archive_and_upload.sh 6653J8J36W`.
